@@ -130,7 +130,7 @@ public class WatchService extends Service {
                 + " · " + (out == null ? "下班 未读到" : (out.isEmpty() ? "下班 已签" : "下班 " + out));
         String health = Guard.accessibilityEnabled(c) ? "监控正常" : "监控已掉线（正在尝试恢复）";
 
-        Intent it = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent it = new Intent(c, HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(c, 7001, it,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26

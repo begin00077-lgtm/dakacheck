@@ -125,7 +125,7 @@ public class VerifyActivity extends Activity {
         finish();
         if (silent) {
             try {
-                startActivity(new Intent(this, MainActivity.class)
+                startActivity(new Intent(this, HomeActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
             } catch (Throwable ignored) {
             }

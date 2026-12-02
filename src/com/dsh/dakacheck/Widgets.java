@@ -42,7 +42,7 @@ public class Widgets {
                 : String.format(Locale.CHINA, "%.2fh", today));
         v.setTextViewText(R.id.w_month, String.format(Locale.CHINA, "%.1fh", month));
 
-        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(c, HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(c, 8001, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.w_in, pi);

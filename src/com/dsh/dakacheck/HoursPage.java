@@ -1046,8 +1046,7 @@ public class HoursPage extends BasePage {
                 String date = String.format(Locale.CHINA, "%04d-%02d-%02d", y, m, d);
                 if (!CheckReceiver.isWorkday(ctx, date)) continue;
 
-                // 今天还没签退：这一天还没结束，不计入「应出勤」
-                // 否则下午一看就会显示「还差 8 小时」，很吓人
+                // 今天还没签退：这一天还没结束，不能算差额
                 boolean todayUnfinished = date.equals(todayStr)
                         && (Store.getIn(ctx, date) != null)
                         && (Store.getOut(ctx, date) == null);
@@ -1055,6 +1054,20 @@ public class HoursPage extends BasePage {
                 workdays++;
                 Double hh = Work.hoursOf(ctx, date);
                 double got = hh == null ? 0.0 : hh;
+
+                if (todayUnfinished) {
+                    // 今天还在上班：「当日差额」与「累计差额」都用 — 表示待定，且不影响累计值
+                    rows.add(new String[]{
+                            String.format(Locale.CHINA, "%d日", d),
+                            String.format(Locale.CHINA, "%.2f", got),
+                            "—",
+                            "—",
+                            "#888888",
+                            "#888888"
+                    });
+                    continue;
+                }
+
                 double dd = got - 8.0;
                 running += dd;
                 rows.add(new String[]{

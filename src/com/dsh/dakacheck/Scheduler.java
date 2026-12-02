@@ -97,7 +97,7 @@ public final class Scheduler {
                 new Intent(c, CheckReceiver.class).putExtra(CheckReceiver.EXTRA_KIND, kind),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent show = PendingIntent.getActivity(c, 9000,
-                new Intent(c, MainActivity.class),
+                new Intent(c, HomeActivity.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
             // 系统闹钟级精确：Doze 下也准点，且不依赖精确闹钟权限

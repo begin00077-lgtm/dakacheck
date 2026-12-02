@@ -136,7 +136,7 @@ public final class NavBar {
                 target = SettingsActivity.class;
                 break;
             default:
-                target = MainActivity.class;
+                target = HomeActivity.class;
                 break;
         }
         android.content.Intent i = new android.content.Intent(ctx, target);
