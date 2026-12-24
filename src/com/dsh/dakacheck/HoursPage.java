@@ -519,19 +519,28 @@ public class HoursPage extends BasePage {
         monthTitle.setText(year + " 年 " + month + " 月");
         renderInto(grid, year, month);
 
-        double total = 0;
+        double total = 0;        // 全月累计（含今天，用于页面显示）
+        double checkTotal = 0;   // 核对用（不含今天，与「应出勤」口径一致）
         int counted = 0;
         int days = daysOf(year, month);
+        java.util.Calendar calNow = java.util.Calendar.getInstance();
+        String todayForCheck = String.format(Locale.CHINA, "%04d-%02d-%02d",
+                calNow.get(java.util.Calendar.YEAR),
+                calNow.get(java.util.Calendar.MONTH) + 1,
+                calNow.get(java.util.Calendar.DAY_OF_MONTH));
         for (int d = 1; d <= days; d++) {
             String date = String.format(Locale.CHINA, "%04d-%02d-%02d", year, month, d);
             Double h = Work.hoursOf(ctx, date);
             if (h != null) {
                 total += h;
                 counted++;
+                if (!date.equals(todayForCheck)) {
+                    checkTotal += h;
+                }
             }
         }
         summary.setText(String.format(Locale.CHINA, "%d 月累计：%.2f 小时　（已统计 %d 天）", month, total, counted));
-        updateCheck(total, year, month, days);
+        updateCheck(checkTotal, year, month, days);
         rebuildAbnormal();
     }
 
@@ -1046,17 +1055,16 @@ public class HoursPage extends BasePage {
                 String date = String.format(Locale.CHINA, "%04d-%02d-%02d", y, m, d);
                 if (!CheckReceiver.isWorkday(ctx, date)) continue;
 
-                // 今天还没签退：这一天还没结束，不能算差额
-                boolean todayUnfinished = date.equals(todayStr)
-                        && (Store.getIn(ctx, date) != null)
-                        && (Store.getOut(ctx, date) == null);
+                // 今天一律不计入核对：
+                // 不管签没签退，当天的 8 小时不参与「应出勤」计算，
+                // 否则上午一看就显示「还差 8 小时」。等到次日才结算前一天。
+                boolean isToday = date.equals(todayStr);
 
-                workdays++;
                 Double hh = Work.hoursOf(ctx, date);
                 double got = hh == null ? 0.0 : hh;
 
-                if (todayUnfinished) {
-                    // 今天还在上班：「当日差额」与「累计差额」都用 — 表示待定，且不影响累计值
+                if (isToday) {
+                    // 今天：不累加工作日、不累加差额，差额列显示 —
                     rows.add(new String[]{
                             String.format(Locale.CHINA, "%d日", d),
                             String.format(Locale.CHINA, "%.2f", got),
@@ -1067,6 +1075,8 @@ public class HoursPage extends BasePage {
                     });
                     continue;
                 }
+
+                workdays++;
 
                 double dd = got - 8.0;
                 running += dd;
@@ -1081,11 +1091,8 @@ public class HoursPage extends BasePage {
             }
             dailyRows = rows;
 
-            // 计算应出勤时，今天未签退则不计入
+            // workdays 已经不含今天，直接用
             int requiredDays = workdays;
-            boolean todayPending = (Store.getIn(ctx, todayStr) != null)
-                    && (Store.getOut(ctx, todayStr) == null);
-            if (todayPending) requiredDays--;
             double need = requiredDays * 8.0;
             double diff = total - need;
 
