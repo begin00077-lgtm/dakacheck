@@ -31,9 +31,18 @@ public final class Warden {
     }
 
     /** 触发一次检查：交给不可见 Activity 加载考勤页。 */
+    /**
+     * 本次同步是否允许响铃。
+     *
+     * 规则（用户明确要求）：
+     *   只有「每月最后一个周一 14:30 的自动同步」这一次可以响铃，
+     *   手动点「IPSA 同步」只同步、不响铃。
+     */
+    public static volatile boolean allowRing = false;
+
     /** 每天定时检查：默认静默后台抓，不弹页面。 */
     public static void check(Context c) {
-        check(c, false);
+        check(c, false, false);
     }
 
     /**
@@ -47,8 +56,15 @@ public final class Warden {
         BackgroundGrab.start(c, ym);
     }
 
+    /** @param allowRing 本次是否允许响铃（只有 14:30 自动同步为 true） */
     public static void check(Context c, boolean manual) {
-        Log.i("Daka", "WARDEN check on=" + Config.kaoqinOn(c) + " manual=" + manual);
+        check(c, manual, false);
+    }
+
+    public static void check(Context c, boolean manual, boolean allowRing) {
+        Warden.allowRing = allowRing;
+        Log.i("Daka", "WARDEN check on=" + Config.kaoqinOn(c) + " manual=" + manual
+                + " ring=" + allowRing);
         if (!Config.kaoqinOn(c)) return;
         Timeline.add(c, "开始检查当月考勤");
         if (manual) {
@@ -72,6 +88,11 @@ public final class Warden {
         Log.i("Daka", "WARDEN color days=" + days.size());
 
         int year = Calendar.getInstance().get(Calendar.YEAR);
+        // ⚠ 不在这里 clearIssues：万一本次同步失败，旧异常会被清空，
+        // 导致「本月有异常」这个结论丢失。改在确认拿到页面后再清。
+        // Store.clearIssues(c, ...)
+
+        // 确认拿到了页面数据，才清掉上次的异常记录
         Store.clearIssues(c, String.format(java.util.Locale.CHINA, "%04d-", year));
 
         java.util.List<String> badTags = new java.util.ArrayList<>();
@@ -131,7 +152,9 @@ public final class Warden {
             if (body.length() > 0) body.append('、');
             body.append(t);
         }
-        if (isLastMonday()) {
+        // 只有 14:30 那次自动同步 + 月末最后一个周一 才响铃。
+        // 手动同步、开 App 补检、其他时间的自动同步一律不响铃。
+        if (allowRing && isLastMonday()) {
             Notify.alarm(c, "本月考勤还有异常",
                     body + "。今天是本月最后一个周一，记得处理。", "");
         } else {
@@ -258,8 +281,8 @@ public final class Warden {
         String last = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
                 .getString("last", "");
 
-        if (isLastMonday()) {
-            // 月末最后一个周一：直接全屏响铃
+        if (allowRing && isLastMonday()) {
+            // 月末最后一个周一的自动同步：全屏响铃
             Notify.alarm(c, "本月考勤还有异常", msg, "");
             c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
                     .edit().putString("last", dedupeKey).apply();
@@ -369,6 +392,38 @@ public final class Warden {
         boolean v = sp.getBoolean("fetchedNew", false);
         if (v) sp.edit().putBoolean("fetchedNew", false).apply();
         return v;
+    }
+
+    /**
+     * 同步失败时调用。
+     *
+     * 用户要求：月末最后一个周一 14:30 那次自动同步，
+     * 只要这个月有异常，不管同步成功还是失败，都要响铃。
+     *
+     * 同步失败时拿不到最新数据，就用上次成功同步留下的结论（lastResult）判断。
+     */
+    public static void onSyncFailed(Context c, String reason) {
+        boolean ring = allowRing && isLastMonday();
+        Log.i("Daka", "sync failed ring=" + allowRing + " lastMonday="
+                + isLastMonday() + " -> ring=" + ring);
+        if (!ring) return;
+
+        String last = lastResult(c);
+        boolean knownBad = last != null && !last.trim().isEmpty()
+                && !last.trim().equals("本月考勤正常");
+
+        String body;
+        if (knownBad) {
+            body = "本月考勤已知异常：" + last
+                    + "\n\n但今天的同步失败：" + reason
+                    + "\n请尽快手动同步确认。";
+            Log.i("Daka", "sync fail -> RING with history: " + last);
+        } else {
+            body = "今天的考勤同步失败：" + reason
+                    + "\n请尽快手动同步确认本月考勤。";
+            Log.i("Daka", "sync fail -> RING without history");
+        }
+        Notify.alarm(c, "本月考勤月末核对未完成", body, "");
     }
 
     /** 记录最近一次检查结果，供界面显示。 */

@@ -283,6 +283,8 @@ public final class BackgroundGrab {
         stop();
         try {
             Warden.markLoginLost(appCtx);
+            // 月末最后一个周一的自动同步：失败也要响铃提醒处理考勤
+            Warden.onSyncFailed(appCtx, reason);
             Notify.info(appCtx, "考勤同步失败", reason);
             Log.i("Daka", "BG fail +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms: " + reason);
         } catch (Throwable t) {
