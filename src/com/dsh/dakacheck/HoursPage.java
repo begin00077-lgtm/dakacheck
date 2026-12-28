@@ -528,13 +528,15 @@ public class HoursPage extends BasePage {
                 calNow.get(java.util.Calendar.YEAR),
                 calNow.get(java.util.Calendar.MONTH) + 1,
                 calNow.get(java.util.Calendar.DAY_OF_MONTH));
+        // 今天已签退：当天工时要计入核对
+        boolean todayCounted = Store.hasOut(ctx, todayForCheck);
         for (int d = 1; d <= days; d++) {
             String date = String.format(Locale.CHINA, "%04d-%02d-%02d", year, month, d);
             Double h = Work.hoursOf(ctx, date);
             if (h != null) {
                 total += h;
                 counted++;
-                if (!date.equals(todayForCheck)) {
+                if (!date.equals(todayForCheck) || todayCounted) {
                     checkTotal += h;
                 }
             }
@@ -1055,16 +1057,17 @@ public class HoursPage extends BasePage {
                 String date = String.format(Locale.CHINA, "%04d-%02d-%02d", y, m, d);
                 if (!CheckReceiver.isWorkday(ctx, date)) continue;
 
-                // 今天一律不计入核对：
-                // 不管签没签退，当天的 8 小时不参与「应出勤」计算，
-                // 否则上午一看就显示「还差 8 小时」。等到次日才结算前一天。
+                // 今天：只有「没打下班卡」时才不计入核对。
+                // 打完下班卡（已签退）就立即结算，不用等到次日。
+                // 这样上午不会凭空显示「还差 8 小时」，下班后又能立刻看到当天结果。
                 boolean isToday = date.equals(todayStr);
+                boolean todayNotPunchedOut = isToday && !Store.hasOut(ctx, date);
 
                 Double hh = Work.hoursOf(ctx, date);
                 double got = hh == null ? 0.0 : hh;
 
-                if (isToday) {
-                    // 今天：不累加工作日、不累加差额，差额列显示 —
+                if (todayNotPunchedOut) {
+                    // 今天还没打下班卡：不累加工作日、不累加差额，差额列显示 —
                     rows.add(new String[]{
                             String.format(Locale.CHINA, "%d日", d),
                             String.format(Locale.CHINA, "%.2f", got),

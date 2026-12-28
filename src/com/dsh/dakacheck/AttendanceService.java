@@ -18,12 +18,31 @@ public class AttendanceService extends AccessibilityService {
 
     /** 服务是否真的被系统连上了（开关打开不等于连上）。 */
     public static volatile boolean connected = false;
+
+    /**
+     * 服务实例是否存在于当前进程。
+     *
+     * 与 connected 的区别：connected 只在 onServiceConnected 里置真，
+     * 进程被杀后服务在新进程重建时不会重新回调。
+     * INSTANCE 在 onCreate/onServiceConnected 都会设，更可靠。
+     */
+    public static boolean isRunning() {
+        return INSTANCE != null;
+    }
     public static final String TARGET = "com.isoftstone.client.ipsa";
     /** 从企业微信「新考勤打卡」入口打开的页面也认。 */
     private static final String TARGET_WELINK = "com.isoftstone.welink.ipsa";
     public static final String ACTION_STATUS = "com.dsh.dakacheck.STATUS";
 
     private long lastScan = 0L;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        // 进程被杀后服务在新进程重建时，onServiceConnected 不一定回调，
+        // 这里先把 INSTANCE 挂上，保证「服务在跑」能被正确感知。
+        INSTANCE = this;
+    }
 
     @Override
     public void onServiceConnected() {

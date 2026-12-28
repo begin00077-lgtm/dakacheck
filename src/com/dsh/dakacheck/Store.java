@@ -84,6 +84,18 @@ public final class Store {
         return sp(c).getString(K_IN + date, null);
     }
 
+    /** 是否真的有上班时间（null 和空串都算没有）。 */
+    static boolean hasIn(Context c, String date) {
+        String v = getIn(c, date);
+        return v != null && !v.trim().isEmpty();
+    }
+
+    /** 是否真的有下班时间（null 和空串都算没有）。 */
+    static boolean hasOut(Context c, String date) {
+        String v = getOut(c, date);
+        return v != null && !v.trim().isEmpty();
+    }
+
     public static String getOut(Context c, String date) {
         return sp(c).getString(K_OUT + date, null);
     }

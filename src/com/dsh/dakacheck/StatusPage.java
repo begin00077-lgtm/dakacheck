@@ -239,9 +239,17 @@ public class StatusPage extends BasePage {
         // 以系统设置为准：设置里开着就是开着。
         // 进程内的 connected 只作为「服务是否已接管」的补充，避免重建进程后误判成未连接。
         boolean a11yEnabled = Guard.accessibilityEnabled(ctx);
-        boolean a11yOnline = a11yEnabled && AttendanceService.connected;
-        row1.addView(cell("无障碍", a11yEnabled,
-                a11yOnline ? "在线" : "已开启", "已关闭"), halfLp());
+        // ⚠ 不能只靠 AttendanceService.connected：它是进程内静态变量，
+        // 进程被杀后服务由系统在新进程里重建，onServiceConnected 不会再回调，
+        // 导致「系统已绑定但 App 认为未连接」的误判。
+        // 改为：本进程 INSTANCE 在（说明服务就跑在这个进程里），或 connected 为真都算在线。
+        boolean a11yOnline = a11yEnabled
+                && (AttendanceService.connected || AttendanceService.isRunning());
+        // 三态：开关关 → 已关闭（红）；开关开 + 服务连上 → 在线（绿）；
+        //       开关开 + 服务没连上（崩溃/未绑定）→ 离线（黄色警告）
+        int a11yState = !a11yEnabled ? 0 : (a11yOnline ? 1 : 2);
+        String a11yText = !a11yEnabled ? "已关闭" : (a11yOnline ? "在线" : "离线");
+        row1.addView(cell3("无障碍", a11yState, a11yText), halfLp());
 
         // 后台常驻：耗电优化（电池）是否设为「完全允许后台行为」。
         boolean bgOk = batteryUnrestricted();
@@ -296,6 +304,40 @@ public class StatusPage extends BasePage {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.topMargin = (int) dp(3);
         return lp;
+    }
+
+    /**
+     * 三态格子：state=1 正常(绿✓) / 0 异常(红✗) / 2 中间态(橙⚠)。
+     *
+     * 用于「开关开着但服务没连上」这种情况：
+     * 算不上正常，也不能当成「已关闭」（开关确实开着）。
+     */
+    protected TextView cell3(String label, int state, String text) {
+        TextView tv = new TextView(ctx);
+        tv.setTextSize(14f);
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        int a = sb.length();
+        sb.append(label).append(" ");
+        sb.setSpan(new ForegroundColorSpan(0xFF666666), a, sb.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new StyleSpan(Typeface.BOLD), a, sb.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int b = sb.length();
+        String mark;
+        int color;
+        if (state == 1) {
+            mark = " \u2713";
+            color = 0xFF2E7D32;
+        } else if (state == 0) {
+            mark = " \u2717";
+            color = 0xFFC62828;
+        } else {
+            mark = " \u26a0";
+            color = 0xFFE67E22;
+        }
+        sb.append(text).append(mark);
+        sb.setSpan(new ForegroundColorSpan(color), b, sb.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new StyleSpan(Typeface.BOLD), b, sb.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        tv.setText(sb);
+        return tv;
     }
 
     protected TextView cell(String label, boolean ok, String okText, String badText) {
